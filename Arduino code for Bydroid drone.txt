@@ -1,0 +1,61 @@
+// Arduino code for Bydroid drone 
+
+#include <SPI.h>
+#include <nRF24L01.h>
+#include <RF24.h>
+#include <Servo.h>
+Servo PWM_T;
+Servo PWM_Y;
+Servo PWM_P;
+Servo PWM_R;
+RF24 radio(8,10); // select CSN pin
+const uint64_t pipeIn = 12345;
+int pwm_throttle = 0;
+int pwm_yaw = 0;
+int pwm_pitch = 0;
+int pwm_roll = 0;
+struct MyData {
+  byte throttle;
+  byte yaw;
+  byte pitch;
+  byte roll;
+};
+MyData data;
+void resetData() {
+  data.throttle =0;
+  data.yaw =127;
+  data.pitch =127;
+  data.roll =127;
+}
+void setup() {
+  resetData();
+  PWM_T.attach(3);
+  PWM_Y.attach(5);
+  PWM_P.attach(6);
+  PWM_R.attach(9);
+  radio.begin();
+  radio.setAutoAck(false);
+  radio.setDataRate(RF24_1MBPS);
+  radio.openReadingPipe(1,pipeIn);
+  radio.startListening();}
+
+unsigned long lastRecvTime = 0;
+void loop() {
+  while (radio.available()) {
+    radio.read(&data, sizeof(MyData));
+    lastRecvTime = millis();
+  }
+  unsigned long now = millis();
+  //Here we check if we've lost signal, if we did we execute the actions below
+  if (now - lastRecvTime > 1000) {
+    resetData();
+  }
+  pwm_throttle = map(data.throttle, 0, 255, 1000, 1500);
+  pwm_yaw = map(data.yaw, 0, 255, 1400, 1600);
+  pwm_pitch = map(data.pitch, 0, 255, 1400, 1600);
+  pwm_roll = map(data.roll, 0, 255, 1400, 1600);
+  PWM_T.writeMicroseconds(pwm_throttle);
+  PWM_Y.writeMicroseconds(pwm_yaw);
+  PWM_P.writeMicroseconds(pwm_pitch);
+  PWM_R.writeMicroseconds(pwm_roll);
+}
